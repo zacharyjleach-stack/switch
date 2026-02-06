@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LegalEdge AI — Legal Advice Assistant</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <span class="logo-icon">⚖️</span>
+                    <h1>LegalEdge AI</h1>
+                </div>
+                <p class="tagline">Intelligent Legal Guidance</p>
+            </div>
+
+            <div class="sidebar-controls">
+                <button id="new-chat-btn" class="btn btn-primary">+ New Consultation</button>
+
+                <div class="control-group">
+                    <label for="jurisdiction">Jurisdiction</label>
+                    <select id="jurisdiction">
+                        <option value="England & Wales">England & Wales</option>
+                        <option value="Scotland">Scotland</option>
+                        <option value="Northern Ireland">Northern Ireland</option>
+                        <option value="United States">United States</option>
+                        <option value="European Union">European Union</option>
+                        <option value="Australia">Australia</option>
+                        <option value="Canada">Canada</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="legal-area">Area of Law</label>
+                    <select id="legal-area">
+                        <option value="General">General Enquiry</option>
+                        <option value="Contract Law">Contract Law</option>
+                        <option value="Employment Law">Employment Law</option>
+                        <option value="Property Law">Property Law</option>
+                        <option value="Family Law">Family Law</option>
+                        <option value="Commercial Law">Commercial Law</option>
+                        <option value="Consumer Law">Consumer Law</option>
+                        <option value="Immigration Law">Immigration Law</option>
+                        <option value="Criminal Law">Criminal Law</option>
+                        <option value="Intellectual Property">Intellectual Property</option>
+                        <option value="Personal Injury">Personal Injury</option>
+                        <option value="Tax Law">Tax Law</option>
+                        <option value="Debt & Insolvency">Debt & Insolvency</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sidebar-footer">
+                <button id="export-btn" class="btn btn-secondary">Export Conversation</button>
+                <p class="disclaimer-short">For informational purposes only.<br>Not formal legal advice.</p>
+            </div>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="chat-area">
+            <div class="chat-header">
+                <h2 id="chat-title">New Consultation</h2>
+                <span id="msg-count" class="msg-count"></span>
+            </div>
+
+            <div id="messages" class="messages">
+                <div class="welcome-card">
+                    <div class="welcome-icon">⚖️</div>
+                    <h2>Welcome to LegalEdge AI</h2>
+                    <p>Describe your legal situation and I'll provide structured guidance including relevant legislation, your options, and recommended next steps.</p>
+                    <div class="quick-prompts">
+                        <button class="prompt-chip" data-prompt="I've been unfairly dismissed from my job. What are my rights?">Unfair Dismissal</button>
+                        <button class="prompt-chip" data-prompt="My landlord is trying to evict me without proper notice. What can I do?">Eviction Rights</button>
+                        <button class="prompt-chip" data-prompt="I bought a faulty product and the seller is refusing a refund. What are my consumer rights?">Consumer Rights</button>
+                        <button class="prompt-chip" data-prompt="I need to understand the process for forming a limited company in the UK.">Company Formation</button>
+                        <button class="prompt-chip" data-prompt="Someone is using my copyrighted work without permission. How do I protect my IP?">IP Infringement</button>
+                        <button class="prompt-chip" data-prompt="I want to understand my rights during a divorce settlement.">Divorce Rights</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <textarea
+                        id="user-input"
+                        placeholder="Describe your legal situation..."
+                        rows="1"
+                    ></textarea>
+                    <button id="send-btn" class="send-btn" disabled>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </div>
+                <p class="input-hint">Press Enter to send, Shift+Enter for new line</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const messagesEl = document.getElementById("messages");
+        const inputEl = document.getElementById("user-input");
+        const sendBtn = document.getElementById("send-btn");
+        const newChatBtn = document.getElementById("new-chat-btn");
+        const exportBtn = document.getElementById("export-btn");
+        const jurisdictionEl = document.getElementById("jurisdiction");
+        const legalAreaEl = document.getElementById("legal-area");
+        const msgCountEl = document.getElementById("msg-count");
+        const chatTitleEl = document.getElementById("chat-title");
+
+        let messageCount = 0;
+        let isWaiting = false;
+
+        // Auto-resize textarea
+        inputEl.addEventListener("input", () => {
+            inputEl.style.height = "auto";
+            inputEl.style.height = Math.min(inputEl.scrollHeight, 200) + "px";
+            sendBtn.disabled = !inputEl.value.trim();
+        });
+
+        // Send on Enter
+        inputEl.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                if (inputEl.value.trim() && !isWaiting) sendMessage();
+            }
+        });
+
+        sendBtn.addEventListener("click", () => {
+            if (inputEl.value.trim() && !isWaiting) sendMessage();
+        });
+
+        // Quick prompt chips
+        document.querySelectorAll(".prompt-chip").forEach((chip) => {
+            chip.addEventListener("click", () => {
+                inputEl.value = chip.dataset.prompt;
+                inputEl.dispatchEvent(new Event("input"));
+                sendMessage();
+            });
+        });
+
+        newChatBtn.addEventListener("click", async () => {
+            await fetch("/api/new-conversation", { method: "POST" });
+            messagesEl.innerHTML = document.querySelector(".welcome-card") ?
+                messagesEl.innerHTML :
+                location.reload() || "";
+            location.reload();
+        });
+
+        exportBtn.addEventListener("click", async () => {
+            const res = await fetch("/api/export");
+            const data = await res.json();
+            const blob = new Blob([data.export], { type: "text/plain" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `legaledge-consultation-${new Date().toISOString().slice(0, 10)}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        function addMessage(role, content, isHtml = false) {
+            // Remove welcome card if present
+            const welcome = messagesEl.querySelector(".welcome-card");
+            if (welcome) welcome.remove();
+
+            const div = document.createElement("div");
+            div.className = `message ${role}`;
+
+            const label = document.createElement("div");
+            label.className = "message-label";
+            label.textContent = role === "user" ? "You" : "LegalEdge AI";
+
+            const body = document.createElement("div");
+            body.className = "message-body";
+            if (isHtml) {
+                body.innerHTML = content;
+            } else {
+                body.textContent = content;
+            }
+
+            div.appendChild(label);
+            div.appendChild(body);
+            messagesEl.appendChild(div);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+
+            messageCount++;
+            msgCountEl.textContent = `${messageCount} message${messageCount !== 1 ? "s" : ""}`;
+        }
+
+        function addLoadingIndicator() {
+            const div = document.createElement("div");
+            div.className = "message assistant loading-msg";
+            div.innerHTML = `
+                <div class="message-label">LegalEdge AI</div>
+                <div class="message-body">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                    <span class="loading-text">Analysing your situation...</span>
+                </div>
+            `;
+            messagesEl.appendChild(div);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+            return div;
+        }
+
+        async function sendMessage() {
+            const message = inputEl.value.trim();
+            if (!message || isWaiting) return;
+
+            isWaiting = true;
+            sendBtn.disabled = true;
+            inputEl.value = "";
+            inputEl.style.height = "auto";
+
+            // Update title on first message
+            if (messageCount === 0) {
+                chatTitleEl.textContent = message.length > 50
+                    ? message.substring(0, 50) + "..."
+                    : message;
+            }
+
+            addMessage("user", message);
+            const loader = addLoadingIndicator();
+
+            try {
+                const res = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        message,
+                        jurisdiction: jurisdictionEl.value,
+                        legal_area: legalAreaEl.value,
+                    }),
+                });
+
+                const data = await res.json();
+                loader.remove();
+
+                if (data.error) {
+                    addMessage("assistant", `Error: ${data.error}`);
+                } else {
+                    addMessage("assistant", data.response, true);
+                }
+            } catch (err) {
+                loader.remove();
+                addMessage("assistant", "Connection error. Please check the server is running and try again.");
+            }
+
+            isWaiting = false;
+            sendBtn.disabled = !inputEl.value.trim();
+            inputEl.focus();
+        }
+    </script>
+</body>
+</html>
